@@ -12,8 +12,8 @@ from agent_utils.core.session import Session
 from agent_utils.core.state import State
 from agent_utils.features.core import core_feature
 from agent_utils.runtime.simulation import SimOutcome, SimulationRuntime
-from agent_zoo.drivers.sessions import SimSessionDriver
 from agent_zoo.durability import session_context, session_state
+from agent_zoo.testing.sim_sessions import SimSessionDriver
 from agent_zoo.events import (
     EmitNotice,
     PublishView,

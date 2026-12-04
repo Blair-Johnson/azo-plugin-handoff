@@ -11,7 +11,9 @@ manifest = Path(os.environ.get(
 ))
 env = dict(os.environ)
 env["PYTHONPATH"] = str(root / "src")
-command = ["pixi", "run", "--manifest-path", str(manifest), "--frozen",
-           "--no-install", "-e", env.get("AZO_HOST_ENVIRONMENT", "agent-zoo-plugins"),
-           "python", "-m", "pytest", str(root / "tests"), "-q", *sys.argv[1:]]
+host_env = env.get("AZO_HOST_ENVIRONMENT", "").strip()
+command = ["pixi", "run", "--manifest-path", str(manifest), "--frozen", "--no-install"]
+if host_env:
+    command.extend(["-e", host_env])
+command.extend(["python", "-m", "pytest", str(root / "tests"), "-q", *sys.argv[1:]])
 raise SystemExit(subprocess.call(command, cwd=root, env=env))

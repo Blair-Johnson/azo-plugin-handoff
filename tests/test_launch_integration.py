@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import os
 import queue
+import time
 
 import pytest
 
@@ -15,6 +16,24 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("AZO_HANDOFF_INTEGRATION") != "1",
     reason="set AZO_HANDOFF_INTEGRATION=1 to launch a real child runtime",
 )
+
+
+def _wait_ready(handle, *, timeout_s: float = 90.0) -> dict:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        obs = handle.poll()
+        if obs.status == "ready" and isinstance(obs.ready, dict):
+            return obs.ready
+        if obs.status == "exited":
+            raise ChildProcessError(
+                f"child runtime exited with status {obs.returncode} before readiness"
+            )
+        if obs.status == "unknown":
+            raise RuntimeError(obs.error or "child runtime readiness is unknown")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"child runtime did not become ready within {timeout_s:g}s")
+        time.sleep(min(0.05, remaining))
 
 
 def test_child_runtime_starts_with_handoff_in_transcript(tmp_path, monkeypatch):
@@ -94,19 +113,18 @@ def test_child_runtime_starts_with_handoff_in_transcript(tmp_path, monkeypatch):
 
         (handle,) = handles
         try:
-            ready = handle.wait_ready(timeout_s=90)
+            ready = _wait_ready(handle, timeout_s=90)
             assert ready["session_id"] == attach_views[0].attach["session_id"]
 
             async def transcript():
                 client = AzoWs.attach(
                     ready["websocket_url"],
-                    modern=False,
                     terminate_on_close=False,
                     connect_timeout_s=10,
                 )
                 await client.connect()
                 try:
-                    await client.subscribe_core()
+                    await client.subscribe_modern()
                     return await client.wait_until(
                         lambda obs: "MEMORY-MARKER" in obs.transcript_text()
                         and obs.transcript_text(),
